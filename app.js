@@ -278,7 +278,7 @@ function renderSearch() {
   });
   el.innerHTML = `<div class="banner ${doneHits.length ? 'bad' : 'warn'}">⚠ ${hits.length} match${hits.length > 1 ? 'es' : ''} at ${esc(d?.code || '')}` +
     lines.map((l) => `<br><span style="font-weight:600">${esc(l)}</span>`).join('') + `</div>` + addButtons +
-    hits.slice(0, 25).map((r) => `<div class="hit">
+    hits.slice(0, 25).map((r) => `<div class="hit" data-id="${r.id}" role="button" tabindex="0">
       <b>${esc(fmtDate(r))}</b> · <b>${esc(r.service_code || '—')}</b> · ${esc(vehTitle(r))} ${esc(r.color || '')}<br>
       <span class="muted">Stk ${esc(r.stock || '—')} · VIN ${esc(r.vin || '—')} · ${esc(r.invoice_id ? 'Invoiced' : STATUS_LABEL[r.status])}${r.legacy_invoice_no ? ' · Inv ' + esc(r.legacy_invoice_no) : ''}${r.status_note ? ' · ' + esc(r.status_note) : ''}</span>
     </div>`).join('');
@@ -437,7 +437,13 @@ const setEditSvc = svcPicker($('#svc-edit'), (s) => {
 });
 // Vehicles from the Book aren't in the working set; pull the full record first so edits
 // compare against current data (only changed fields are sent).
+let opening = false;   // a second tap while an older record loads must not open it twice
 async function openSheet(id) {
+  if (opening) return;
+  opening = true;
+  try { await showSheet(id); } finally { opening = false; }
+}
+async function showSheet(id) {
   let v = recent.find((r) => r.id === id);
   if (!v) {
     const fromIndex = Object.values(index).flatMap((rows) => rows || []).find((r) => r.id === id);
@@ -530,7 +536,7 @@ document.addEventListener('click', (e) => {
     save(withStatus(v, v.status === 'done' ? 'approved' : 'done'));
     return;
   }
-  const c = e.target.closest('.veh[data-id]');
+  const c = e.target.closest('.veh[data-id], .hit[data-id]');
   if (c) openSheet(c.dataset.id);
 });
 
