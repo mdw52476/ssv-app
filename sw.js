@@ -1,6 +1,6 @@
 // App-shell cache so the app opens with no signal. Supabase API calls always go to the network.
-const CACHE = 'ssv-v21';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'logos.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
+const CACHE = 'ssv-v22';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'logos.js', 'models.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm'];
 
 self.addEventListener('install', (e) => {

@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { MAKE_LOGOS } from './logos.js';
+import { MODELS } from './models.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -387,7 +388,7 @@ const setAddSvc = svcPicker($('#svc-add'), (s) => {
   addSvc = s; $('#add-form .ws-fields').classList.toggle('hidden', s !== 'WS');
 });
 
-// ---------- tap entry: make logos and color dots instead of typing ----------
+// ---------- tap entry: make logos, model buttons and color dots instead of typing ----------
 // The text inputs stay the source of truth; tapping fills them in. In tap mode an input only shows
 // when the value isn't one of the tiles ("Other").
 const COLOR_DOTS = [['White', '#ffffff'], ['Black', '#111111'], ['Gray', '#808080'], ['Red', '#d11a2a'], ['Silver', '#c7ccd1'],
@@ -399,11 +400,14 @@ const MAKES_SHOWN = 14;   // most-used makes; the rest are behind "More"
 let entry = store.get('entry', 'tap');
 
 function tapPicker(box, input) {
-  const other = { make: false, color: false };
+  const other = { make: false, model: false, color: false };
   let more = false;
   const key = (s, alias) => { const k = String(s || '').trim().toLowerCase(); return alias[k] || k; };
+  const modelsFor = () => MODELS[MAKE_LOGOS.find(([n]) => n.toLowerCase() === key(input.make.value, MAKE_ALIAS))?.[0]] || null;
+  const inList = (models, val) => (models || []).some((m) => norm(m) === norm(val));   // F-150 = F150
+  const otherTile = (k) => `<button type="button" data-act="other-${k}" class="${other[k] ? 'on' : ''}"><span class="glyph">✎</span><span>Other</span></button>`;
   const logo = ([, color, vb, d]) => `<svg class="logo" viewBox="${vb}" fill="#${color}" aria-hidden="true"><path d="${d}"/></svg>`;
-  const tile = (kind, name, art, on) => `<button type="button" data-${kind}="${name}" class="${on ? 'on' : ''}" aria-pressed="${on}">${art}<span>${name}</span></button>`;
+  const tile = (kind, name, art, on) => `<button type="button" data-${kind}="${esc(name)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${art}<span>${esc(name)}</span></button>`;
   function sync() {
     const tap = entry === 'tap';
     box.classList.toggle('hidden', !tap);
@@ -412,41 +416,54 @@ function tapPicker(box, input) {
     const colorKnown = COLOR_DOTS.some(([n]) => n.toLowerCase() === color);
     if (makeAt >= 0) other.make = false; else if (make) other.make = true;
     if (colorKnown) other.color = false; else if (color) other.color = true;
+    const models = modelsFor(), model = input.model.value.trim();
+    if (inList(models, model)) other.model = false; else if (model) other.model = true;
     input.make.classList.toggle('hidden', tap && !other.make);
+    input.model.classList.toggle('hidden', tap && !other.model && !(other.make && !models));
     input.color.classList.toggle('hidden', tap && !other.color);
     if (!tap) return;
-    const all = more || makeAt >= MAKES_SHOWN;
+    const makes = MAKE_LOGOS.filter((m, i) => more || i < MAKES_SHOWN || i === makeAt);
     box.innerHTML = `<div><div class="tap-h">Make <b>${esc(input.make.value)}</b></div><div class="tap-grid">
-        ${MAKE_LOGOS.slice(0, all ? undefined : MAKES_SHOWN).map((m) => tile('make', m[0], logo(m), m[0].toLowerCase() === make)).join('')}
-        ${all ? '' : tile('act', 'More', '<span class="glyph">⋯</span>', false)}
-        ${all ? `<button type="button" data-act="other-make" class="${other.make ? 'on' : ''}"><span class="glyph">✎</span><span>Other</span></button>` : ''}
+        ${makes.map((m) => tile('make', m[0], logo(m), m[0].toLowerCase() === make)).join('')}
+        ${more ? '' : tile('act', 'More', '<span class="glyph">⋯</span>', false)}
+        ${more ? otherTile('make') : ''}
       </div></div>
+      <div><div class="tap-h">Model <b>${esc(model)}</b></div>${models
+        ? `<div class="tap-grid models">${models.map((m) => tile('model', m, '', norm(m) === norm(model))).join('')}${otherTile('model')}</div>`
+        : other.make ? '<div class="muted tap-hint">Type the model above</div>' : '<div class="muted tap-hint">Pick a make to see its models</div>'}</div>
       <div><div class="tap-h">Color <b>${esc(input.color.value)}</b></div><div class="tap-grid colors">
         ${COLOR_DOTS.map(([n, c]) => tile('color', n, `<span class="dot" style="background:${c}"></span>`, n.toLowerCase() === color)).join('')}
-        <button type="button" data-act="other-color" class="${other.color ? 'on' : ''}"><span class="glyph">✎</span><span>Other</span></button>
+        ${otherTile('color')}
       </div></div>`;
   }
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    const { make, color, act } = b.dataset;
+    const { make, model, color, act } = b.dataset;
+    const before = modelsFor();
     if (act === 'More') { more = true; return sync(); }
     if (act) {
       const k = act.slice(6);
       input[k].value = ''; other[k] = true;
+      if (k === 'make') dropModel(before);
       sync(); input[k].focus(); return;
     }
-    const k = make ? 'make' : 'color', val = make || color;
+    const k = make ? 'make' : model ? 'model' : 'color', val = make || model || color;
     input[k].value = b.classList.contains('on') ? '' : val;   // tapping the picked one clears it
-    if (make) more = false;
+    if (make) { more = false; dropModel(before); }
     other[k] = false;
     sync();
   });
-  const reset = () => { other.make = other.color = more = false; sync(); };
+  // A model picked for the old make goes when the make changes; one typed by hand stays.
+  function dropModel(before) {
+    if (inList(before, input.model.value) && !inList(modelsFor(), input.model.value)) input.model.value = '';
+    if (!input.model.value) other.model = false;
+  }
+  const reset = () => { other.make = other.model = other.color = more = false; sync(); };
   return { sync: reset };
 }
 const addInputs = $('#add-form').elements;
-const tapAdd = tapPicker($('#tap-add'), { make: addInputs.make, color: addInputs.color });
-const tapEdit = tapPicker($('#tap-edit'), { make: $('#edit-make'), color: $('#edit-color') });
+const tapAdd = tapPicker($('#tap-add'), { make: addInputs.make, model: addInputs.model, color: addInputs.color });
+const tapEdit = tapPicker($('#tap-edit'), { make: $('#edit-make'), model: $('#edit-model'), color: $('#edit-color') });
 $('#add-form').addEventListener('reset', () => setTimeout(tapAdd.sync));   // after the fields clear
 function applyEntry() {
   $$('#entry-pick button').forEach((b) => b.classList.toggle('on', b.dataset.entry === entry));
@@ -681,7 +698,7 @@ async function updateApp() {
     const get = async (u) => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw new Error(u); return r; };
     const html = await (await get('./')).text();
     const files = [...html.matchAll(/(?:src|href)="((?:app\.js|styles\.css)[^"]*)"/g)].map((m) => m[1]);
-    await Promise.all(['index.html', 'config.js', 'logos.js', ...files].map(get));
+    await Promise.all(['index.html', 'config.js', 'logos.js', 'models.js', ...files].map(get));
   } catch (e) { console.warn('update failed', e); return toast('Couldn\'t reach the server. Try again in a minute'); }
   location.reload();
 }
