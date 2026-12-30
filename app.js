@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { MAKE_LOGOS } from './logos.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
@@ -382,6 +383,77 @@ const setAddSvc = svcPicker($('#svc-add'), (s) => {
   addSvc = s; $('#add-form .ws-fields').classList.toggle('hidden', s !== 'WS');
 });
 
+// ---------- tap entry: make logos and color dots instead of typing ----------
+// The text inputs stay the source of truth; tapping fills them in. In tap mode an input only shows
+// when the value isn't one of the tiles ("Other").
+const COLOR_DOTS = [['White', '#ffffff'], ['Black', '#111111'], ['Gray', '#808080'], ['Red', '#d11a2a'], ['Silver', '#c7ccd1'],
+  ['Blue', '#1f6feb'], ['Navy', '#14284f'], ['Slate', '#4d5d6c'], ['Tan', '#cdb38b'], ['Green', '#23793a'], ['Orange', '#f47b20'],
+  ['Brown', '#6b4226'], ['Sky', '#7ec8f2'], ['Burgundy', '#6d1a2d'], ['Yellow', '#f7d117'], ['Purple', '#6a2fa0'], ['Gold', '#c9a227']];
+const MAKE_ALIAS = { chevrolet: 'chevy', volkswagen: 'vw', 'mercedes-benz': 'mercedes', mercedez: 'mercedes', mb: 'mercedes', lr: 'land rover' };
+const COLOR_ALIAS = { grey: 'gray' };
+const MAKES_SHOWN = 14;   // most-used makes; the rest are behind "More"
+let entry = store.get('entry', 'tap');
+
+function tapPicker(box, input) {
+  const other = { make: false, color: false };
+  let more = false;
+  const key = (s, alias) => { const k = String(s || '').trim().toLowerCase(); return alias[k] || k; };
+  const logo = ([, color, vb, d]) => `<svg class="logo" viewBox="${vb}" fill="#${color}" aria-hidden="true"><path d="${d}"/></svg>`;
+  const tile = (kind, name, art, on) => `<button type="button" data-${kind}="${name}" class="${on ? 'on' : ''}" aria-pressed="${on}">${art}<span>${name}</span></button>`;
+  function sync() {
+    const tap = entry === 'tap';
+    box.classList.toggle('hidden', !tap);
+    const make = key(input.make.value, MAKE_ALIAS), color = key(input.color.value, COLOR_ALIAS);
+    const makeAt = MAKE_LOGOS.findIndex(([n]) => n.toLowerCase() === make);
+    const colorKnown = COLOR_DOTS.some(([n]) => n.toLowerCase() === color);
+    if (makeAt >= 0) other.make = false; else if (make) other.make = true;
+    if (colorKnown) other.color = false; else if (color) other.color = true;
+    input.make.classList.toggle('hidden', tap && !other.make);
+    input.color.classList.toggle('hidden', tap && !other.color);
+    if (!tap) return;
+    const all = more || makeAt >= MAKES_SHOWN;
+    box.innerHTML = `<div><div class="tap-h">Make <b>${esc(input.make.value)}</b></div><div class="tap-grid">
+        ${MAKE_LOGOS.slice(0, all ? undefined : MAKES_SHOWN).map((m) => tile('make', m[0], logo(m), m[0].toLowerCase() === make)).join('')}
+        ${all ? '' : tile('act', 'More', '<span class="glyph">⋯</span>', false)}
+        ${all ? `<button type="button" data-act="other-make" class="${other.make ? 'on' : ''}"><span class="glyph">✎</span><span>Other</span></button>` : ''}
+      </div></div>
+      <div><div class="tap-h">Color <b>${esc(input.color.value)}</b></div><div class="tap-grid">
+        ${COLOR_DOTS.map(([n, c]) => tile('color', n, `<span class="dot" style="background:${c}"></span>`, n.toLowerCase() === color)).join('')}
+        <button type="button" data-act="other-color" class="${other.color ? 'on' : ''}"><span class="glyph">✎</span><span>Other</span></button>
+      </div></div>`;
+  }
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const { make, color, act } = b.dataset;
+    if (act === 'More') { more = true; return sync(); }
+    if (act) {
+      const k = act.slice(6);
+      input[k].value = ''; other[k] = true;
+      sync(); input[k].focus(); return;
+    }
+    const k = make ? 'make' : 'color', val = make || color;
+    input[k].value = b.classList.contains('on') ? '' : val;   // tapping the picked one clears it
+    if (make) more = false;
+    other[k] = false;
+    sync();
+  });
+  const reset = () => { other.make = other.color = more = false; sync(); };
+  return { sync: reset };
+}
+const addInputs = $('#add-form').elements;
+const tapAdd = tapPicker($('#tap-add'), { make: addInputs.make, color: addInputs.color });
+const tapEdit = tapPicker($('#tap-edit'), { make: $('#edit-make'), color: $('#edit-color') });
+$('#add-form').addEventListener('reset', () => setTimeout(tapAdd.sync));   // after the fields clear
+function applyEntry() {
+  $$('#entry-pick button').forEach((b) => b.classList.toggle('on', b.dataset.entry === entry));
+  tapAdd.sync(); tapEdit.sync();
+}
+$('#entry-pick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-entry]'); if (!b) return;
+  entry = b.dataset.entry; store.set('entry', entry); applyEntry();
+});
+applyEntry();
+
 // ---------- add vehicle ----------
 $('#add-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -479,6 +551,7 @@ async function showSheet(id) {
   for (const k of ['stock', 'vin', 'year', 'color', 'make', 'model', 'notes']) $('#edit-' + k).value = v[k] ?? '';
   // Open the info editor straight away when the description is incomplete.
   $('#info-edit').open = !locked && !(v.year && v.make && v.model);
+  tapEdit.sync();
   $('#dealer-row').classList.toggle('hidden', locked);
   $('#edit-dealer').innerHTML = dealers.filter((d) => d.active || d.id === v.dealer_id)
     .map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
@@ -518,6 +591,7 @@ $('#enter-new').addEventListener('click', async () => {
   f.reset(); addSvc = null; setAddSvc(null);
   $('#add-form .ws-fields').classList.add('hidden');
   for (const k of ['stock', 'vin', 'year', 'make', 'model', 'color']) f.elements[k].value = v[k] ?? '';
+  tapAdd.sync();
   $('#add').open = true;
   $('#add').scrollIntoView({ block: 'start' });
   toast(target?.active ? 'Pick a service, then Add to list' : 'Retired account: check "Adding to", then pick a service');

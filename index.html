@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=17">
   <script>
     // Apply the saved theme before first paint so the page doesn't flash the wrong colors.
     try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
@@ -61,6 +61,7 @@
               <input name="make" placeholder="Make" list="makes">
               <input name="model" placeholder="Model">
             </div>
+            <div class="tap hidden" id="tap-add"></div>
             <div class="svc" id="svc-add"></div>
             <div class="ws-fields hidden">
               <div class="grid2">
@@ -144,6 +145,7 @@
           <input id="edit-make" placeholder="Make" list="makes">
           <input id="edit-model" placeholder="Model">
         </div>
+        <div class="tap hidden" id="tap-edit"></div>
         <input id="edit-notes" placeholder="Notes">
       </details>
       <label id="dealer-row" class="field">Account
@@ -180,6 +182,12 @@
           <button type="button" data-theme="dark">Dark</button>
         </div>
       </div>
+      <div class="field">Make &amp; color entry
+        <div class="theme-pick two" id="entry-pick">
+          <button type="button" data-entry="tap">Tap logos</button>
+          <button type="button" data-entry="type">Type</button>
+        </div>
+      </div>
       <button value="refresh" class="btn">Refresh data</button>
       <button value="import" class="btn ghost">Import history file…</button>
       <button value="signout" class="btn ghost">Sign out</button>
@@ -192,6 +200,6 @@
   <datalist id="colors"></datalist>
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=17"></script>
 </body>
 </html>
