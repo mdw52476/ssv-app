@@ -417,7 +417,7 @@ function tapPicker(box, input) {
         ${all ? '' : tile('act', 'More', '<span class="glyph">⋯</span>', false)}
         ${all ? `<button type="button" data-act="other-make" class="${other.make ? 'on' : ''}"><span class="glyph">✎</span><span>Other</span></button>` : ''}
       </div></div>
-      <div><div class="tap-h">Color <b>${esc(input.color.value)}</b></div><div class="tap-grid">
+      <div><div class="tap-h">Color <b>${esc(input.color.value)}</b></div><div class="tap-grid colors">
         ${COLOR_DOTS.map(([n, c]) => tile('color', n, `<span class="dot" style="background:${c}"></span>`, n.toLowerCase() === color)).join('')}
         <button type="button" data-act="other-color" class="${other.color ? 'on' : ''}"><span class="glyph">✎</span><span>Other</span></button>
       </div></div>`;
