@@ -149,7 +149,7 @@ async function loadDealers() {
 async function loadRecent() {
   const since = new Date(Date.now() - 48 * 3600e3).toISOString();
   const { data, error } = await sb.from('vehicles').select(COLS).eq('source', 'app')
-    .or(`found_at.gte.${since},status.eq.waiting_inspection,status.eq.approved,done_at.gte.${since}`)
+    .or(`found_at.gte.${since},status.eq.found,status.eq.waiting_inspection,status.eq.approved,done_at.gte.${since}`)
     .order('found_at', { ascending: false }).limit(1000);
   if (error || !data) return;
   // Server rows win, with any not-yet-synced local changes laid on top.
@@ -205,13 +205,15 @@ function fillDealers() {
   store.set('dealer', dealerId);
 }
 
+// Undecided vehicles stay until they get a status; everything else drops off after HOURS_ON_LIST.
 function onLot(v) {
   return v.dealer_id === dealerId &&
-    (v.status === 'waiting_inspection' || Date.now() - new Date(v.found_at).getTime() < HOURS_ON_LIST * 3600e3);
+    (['found', 'waiting_inspection'].includes(v.status) || Date.now() - new Date(v.found_at).getTime() < HOURS_ON_LIST * 3600e3);
 }
-function vehCard(v, { showDealer = false, doneBtn = false } = {}) {
+function vehCard(v, { showDealer = false, doneBtn = false, showDate = false } = {}) {
   const pend = outbox.some((r) => r.id === v.id);
-  const sub = [v.color, v.stock && `Stk ${v.stock}`, v.vin && `VIN …${String(v.vin).slice(-8)}`,
+  const entered = localDate(v.found_at);
+  const sub = [showDate && entered !== today() && fmtDate({ work_date: entered }), v.color, v.stock && `Stk ${v.stock}`, v.vin && `VIN …${String(v.vin).slice(-8)}`,
     showDealer && dealer(v.dealer_id)?.code].filter(Boolean).join(' · ');
   const btn = doneBtn && (v.status === 'approved' || v.status === 'done') && !v.invoice_id
     ? `<button class="btn small done-btn ${v.status === 'done' ? 'ok' : ''}" data-done="${v.id}">${v.status === 'done' ? '✓ Done' : 'Done'}</button>` : '';
@@ -224,7 +226,7 @@ function vehCard(v, { showDealer = false, doneBtn = false } = {}) {
 function renderLot() {
   const rows = recent.filter(onLot).sort((a, b) => new Date(b.found_at) - new Date(a.found_at));
   $('#lot-count').textContent = rows.length;
-  $('#lot').innerHTML = rows.length ? rows.map((v) => vehCard(v, { doneBtn: true })).join('')
+  $('#lot').innerHTML = rows.length ? rows.map((v) => vehCard(v, { doneBtn: true, showDate: true })).join('')
     : '<div class="empty">Nothing on the list yet.<br>Search a stock # or VIN to start.</div>';
 }
 function renderToday() {
@@ -495,7 +497,7 @@ function withStatus(v, s) {
   else if (s === 'done') { v.approved_at = v.approved_at || now; v.done_at = v.done_at || now; v.work_date = v.work_date || today(); }
   else {
     v.approved_at = null; v.done_at = null; v.work_date = null;
-    // Back to pending starts it over today, so it returns to the lot list for another 10 hours.
+    // Back to pending starts it over today, so it sorts to the top of the lot list as a fresh entry.
     if (s === 'found' && prevStatus !== 'found') v.found_at = now;
   }
   return v;
