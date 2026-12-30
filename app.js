@@ -662,6 +662,22 @@ $('#dealer').addEventListener('change', async (e) => {
 });
 $('#q').addEventListener('input', renderSearch);
 
+// Pull the newest app files past the browser's cache, then reopen. Nothing is discarded if the
+// download fails, and unsynced changes stay queued on the device either way.
+async function updateApp() {
+  if (!navigator.onLine) return toast('No signal. Try again when you\'re online');
+  toast('Getting the latest version…');
+  await flush();
+  try {
+    const get = async (u) => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw new Error(u); return r; };
+    const html = await (await get('./')).text();
+    const files = [...html.matchAll(/(?:src|href)="((?:app\.js|styles\.css)[^"]*)"/g)].map((m) => m[1]);
+    await Promise.all(['index.html', 'config.js', 'logos.js', ...files].map(get));
+  } catch (e) { console.warn('update failed', e); return toast('Couldn\'t reach the server. Try again in a minute'); }
+  location.reload();
+}
+$('#app-ver').textContent = 'v' + (new URL(import.meta.url).searchParams.get('v') || '?');
+
 $('#menu-btn').addEventListener('click', async () => {
   const { data } = await sb.auth.getSession();
   $('#menu-user').textContent = data.session?.user.email || '';
@@ -670,6 +686,7 @@ $('#menu-btn').addEventListener('click', async () => {
 $('#menu').addEventListener('close', async () => {
   const v = $('#menu').returnValue;
   if (v === 'refresh') { toast('Refreshing…'); await flush(); await refresh(true); toast('Up to date'); }
+  if (v === 'update') await updateApp();
   if (v === 'signout') { await sb.auth.signOut(); location.reload(); }
   if (v === 'import') $('#import-file').click();
 });
