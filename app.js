@@ -470,6 +470,9 @@ async function showSheet(id) {
   $('#sheet .ws-fields').classList.toggle('hidden', v.service_code !== 'WS' || locked);
   $('#edit-ws-price').value = v.ws_price ?? ''; $('#edit-ws-part').value = v.ws_part ?? '';
   $('#edit-note').value = v.status_note ?? ''; $('#edit-approved-by').value = v.approved_by ?? '';
+  // Not offered on a job that's still open: that one just needs its status moved along.
+  // (Open rows from the old spreadsheet do get it, since those are never invoiced.)
+  $('#enter-new').classList.toggle('hidden', v.source === 'app' && ['found', 'approved', 'waiting_inspection'].includes(v.status));
   $('#info-edit').classList.toggle('hidden', locked);
   for (const k of ['stock', 'vin', 'year', 'color', 'make', 'model', 'notes']) $('#edit-' + k).value = v[k] ?? '';
   // Open the info editor straight away when the description is incomplete.
@@ -497,6 +500,26 @@ function withStatus(v, s) {
   }
   return v;
 }
+// Start a new job from an existing vehicle: copies its description into the add form and leaves
+// the original record alone. Service and notes belong to the old job, so they start blank.
+$('#enter-new').addEventListener('click', async () => {
+  if (!editing) return;
+  const v = collectEdits(editing);
+  $('#sheet').close();
+  $('nav.bottom [data-tab="lot"]').click();
+  const target = dealer(v.dealer_id);
+  if (target?.active && dealerId !== target.id) {
+    $('#dealer').value = target.id;
+    $('#dealer').dispatchEvent(new Event('change'));
+  }
+  const f = $('#add-form');
+  f.reset(); addSvc = null; setAddSvc(null);
+  $('#add-form .ws-fields').classList.add('hidden');
+  for (const k of ['stock', 'vin', 'year', 'make', 'model', 'color']) f.elements[k].value = v[k] ?? '';
+  $('#add').open = true;
+  $('#add').scrollIntoView({ block: 'start' });
+  toast(target?.active ? 'Pick a service, then Add to list' : 'Retired account: check "Adding to", then pick a service');
+});
 function collectEdits(v) {
   const wd = !$('#work-date-row').classList.contains('hidden') && $('#edit-work-date').value;
   const newDealer = !$('#dealer-row').classList.contains('hidden') && $('#edit-dealer').value;
