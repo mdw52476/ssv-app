@@ -370,13 +370,18 @@ function render() {
 
 // ---------- service pickers ----------
 function svcPicker(el, onPick) {
-  el.innerHTML = SERVICES.map((s) => `<button type="button" data-svc="${s}">${s}</button>`).join('');
+  el.innerHTML = '<div class="tap-h">Service <b></b></div>' +
+    SERVICES.map((s) => `<button type="button" data-svc="${s}">${s}</button>`).join('');
+  const mark = (val) => {
+    $$('button', el).forEach((x) => x.classList.toggle('on', x.dataset.svc === val));
+    $('.tap-h b', el).textContent = val || '';
+  };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-svc]'); if (!b) return;
-    $$('button', el).forEach((x) => x.classList.toggle('on', x === b));
+    mark(b.dataset.svc);
     onPick(b.dataset.svc);
   });
-  return (val) => $$('button', el).forEach((x) => x.classList.toggle('on', x.dataset.svc === val));
+  return mark;
 }
 let addSvc = null;
 const setAddSvc = svcPicker($('#svc-add'), (s) => {

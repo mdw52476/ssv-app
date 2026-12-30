@@ -74,6 +74,7 @@ details.card form { display: grid; gap: 10px; margin-top: 10px; }
 /* tap entry: make logos and color dots */
 .tap { display: grid; gap: 10px; }
 .tap-h { font-size: 13px; font-weight: 700; color: var(--muted); display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.svc .tap-h { grid-column: 1 / -1; margin-bottom: 0; }
 .tap-h b { color: var(--ink); font-size: 15px; }
 .tap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; }
 .tap-grid button { min-width: 0; min-height: 56px; padding: 5px 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
