@@ -256,9 +256,9 @@ function renderSearch() {
     .sort((a, b) => new Date(b.found_at) - new Date(a.found_at));
   const d = dealer(dealerId);
   // Same place every time: stock # left, VIN right. The likelier one is only highlighted.
-  const best = guessField(q);
+  const best = hits.length ? (hits.some((r) => norm(r.stock).includes(q)) ? 'stock' : 'vin') : guessField(q);
   const btn = (f, label) => `<button class="btn small ${f === best ? 'primary' : ''}" data-prefill="${f}">Add ${esc(q)} as ${label}</button>`;
-  const addButtons = `<div class="add-as">${btn('stock', 'Stock #')}${btn('vin', 'VIN')}</div>`;
+  const addButtons = `<div class="add-as">${btn('stock', 'Stk#')}${btn('vin', 'VIN')}</div>`;
   if (!hits.length) {
     const note = index[dealerId] ? '' : ' (history not loaded – go online once)';
     el.innerHTML = `<div class="banner ok">✓ No prior work on ${esc(q)} at ${esc(d?.name || '')}${note}</div>${addButtons}`;
