@@ -69,6 +69,7 @@ details.card form { display: grid; gap: 10px; margin-top: 10px; }
 .add-for b { font-size: 18px; display: block; }
 .field { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
 .btn.small.primary { font-size: 15px; }
+.add-as { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
 .qwrap { position: relative; }
 .qwrap input { padding-right: 52px; }
 .qwrap input::-webkit-search-cancel-button { display: none; }

@@ -255,12 +255,13 @@ function renderSearch() {
   const hits = [...pool.values()].filter((r) => norm(r.stock).includes(q) || norm(r.vin).includes(q))
     .sort((a, b) => new Date(b.found_at) - new Date(a.found_at));
   const d = dealer(dealerId);
+  // Same place every time: stock # left, VIN right. The likelier one is only highlighted.
+  const best = guessField(q);
+  const btn = (f, label) => `<button class="btn small ${f === best ? 'primary' : ''}" data-prefill="${f}">Add ${esc(q)} as ${label}</button>`;
+  const addButtons = `<div class="add-as">${btn('stock', 'Stock #')}${btn('vin', 'VIN')}</div>`;
   if (!hits.length) {
     const note = index[dealerId] ? '' : ' (history not loaded – go online once)';
-    const best = guessField(q);
-    const btn = (f, label) => `<button class="btn small ${f === best ? 'primary' : ''}" data-prefill="${f}">Add ${esc(q)} as ${label}</button>`;
-    el.innerHTML = `<div class="banner ok">✓ No prior work on ${esc(q)} at ${esc(d?.name || '')}${note}</div>
-      <div class="row" style="margin-top:8px">${best === 'vin' ? btn('vin', 'VIN') + btn('stock', 'Stock #') : btn('stock', 'Stock #') + btn('vin', 'VIN')}</div>`;
+    el.innerHTML = `<div class="banner ok">✓ No prior work on ${esc(q)} at ${esc(d?.name || '')}${note}</div>${addButtons}`;
     return;
   }
   // "Already done" is only work actually done/invoiced; other matches are summarized by their own status.
@@ -276,7 +277,7 @@ function renderSearch() {
     lines.push(`${STATUS_LABEL[s] || s}${names ? ': ' + names : ''}`);
   });
   el.innerHTML = `<div class="banner ${doneHits.length ? 'bad' : 'warn'}">⚠ ${hits.length} match${hits.length > 1 ? 'es' : ''} at ${esc(d?.code || '')}` +
-    lines.map((l) => `<br><span style="font-weight:600">${esc(l)}</span>`).join('') + `</div>` +
+    lines.map((l) => `<br><span style="font-weight:600">${esc(l)}</span>`).join('') + `</div>` + addButtons +
     hits.slice(0, 25).map((r) => `<div class="hit">
       <b>${esc(fmtDate(r))}</b> · <b>${esc(r.service_code || '—')}</b> · ${esc(vehTitle(r))} ${esc(r.color || '')}<br>
       <span class="muted">Stk ${esc(r.stock || '—')} · VIN ${esc(r.vin || '—')} · ${esc(r.invoice_id ? 'Invoiced' : STATUS_LABEL[r.status])}${r.legacy_invoice_no ? ' · Inv ' + esc(r.legacy_invoice_no) : ''}${r.status_note ? ' · ' + esc(r.status_note) : ''}</span>
