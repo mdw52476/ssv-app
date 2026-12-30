@@ -201,8 +201,16 @@ function fillDealers() {
   const sel = $('#dealer');
   const active = dealers.filter((d) => d.active);
   if (!dealerId || !active.some((d) => d.id === dealerId)) dealerId = active[0]?.id || null;
-  sel.innerHTML = active.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
-  if (dealerId) sel.value = dealerId;
+  const opt = (d) => `<option value="${d.id}">${esc(d.name)}</option>`;
+  sel.innerHTML = active.map(opt).join('');
+  // Retired accounts can be looked up in the Book but never worked in, so they're only offered there.
+  const retired = dealers.filter((d) => !d.active);
+  if (bookOpen()) {
+    if (retired.length) sel.innerHTML += `<optgroup label="Retired">${retired.map(opt).join('')}</optgroup>`;
+    if (!retired.some((d) => d.id === bookDealer)) bookDealer = dealerId;
+  }
+  const show = bookOpen() ? bookDealer : dealerId;
+  if (show) sel.value = show;
   store.set('dealer', dealerId);
 }
 
@@ -300,7 +308,7 @@ function guessField(q) {
   return stock >= vin ? 'stock' : 'vin';
 }
 // ---------- book: full history for one dealer ----------
-let bookDealer = store.get('bookDealer', null);
+let bookDealer = null;   // the account at the top, or a retired one picked while the Book is open
 let bookLimit = 150;
 const bookOpen = () => !$('#tab-book').classList.contains('hidden');
 const dayOf = (v) => v.work_date || localDate(v.found_at) || '';
@@ -308,14 +316,6 @@ const BOOK_STATUS = {
   billed: ['done'], open: ['found', 'approved', 'waiting_inspection'],
   notbilled: ['wholesale', 'declined', 'other', 'voided'],
 };
-function fillBookDealers() {
-  const sel = $('#book-dealer');
-  const opt = (d) => `<option value="${d.id}">${esc(d.name)}${d.active ? '' : ' (retired)'}</option>`;
-  sel.innerHTML = dealers.filter((d) => d.active).map(opt).join('') +
-    (dealers.some((d) => !d.active) ? '<optgroup label="Retired">' + dealers.filter((d) => !d.active).map(opt).join('') + '</optgroup>' : '');
-  if (!bookDealer || !dealers.some((d) => d.id === bookDealer)) bookDealer = dealerId;
-  sel.value = bookDealer;
-}
 function renderBook() {
   if (!bookOpen()) return;
   const el = $('#book');
@@ -356,7 +356,6 @@ async function showBook() {
   await loadIndex(bookDealer);
   renderBook();
 }
-$('#book-dealer').addEventListener('change', (e) => { bookDealer = e.target.value; store.set('bookDealer', bookDealer); showBook(); });
 ['#book-status', '#book-svc'].forEach((s) => $(s).addEventListener('change', () => { bookLimit = 150; renderBook(); }));
 $('#book-q').addEventListener('input', () => { bookLimit = 150; renderBook(); });
 $('#book-more').addEventListener('click', () => { bookLimit += 300; renderBook(); });
@@ -659,10 +658,15 @@ $('#present-btn').addEventListener('click', () => {
 $$('nav.bottom [data-tab]').forEach((b) => b.addEventListener('click', () => {
   $$('nav.bottom [data-tab]').forEach((x) => x.classList.toggle('active', x === b));
   $$('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + b.dataset.tab));
-  if (b.dataset.tab === 'book') { fillBookDealers(); showBook(); }
+  bookDealer = dealerId;
+  fillDealers();   // leaving the Book puts the top list back on the working account
+  if (b.dataset.tab === 'book') showBook();
 }));
 $('#dealer').addEventListener('change', async (e) => {
-  dealerId = e.target.value; store.set('dealer', dealerId);
+  bookDealer = e.target.value;
+  if (bookOpen()) showBook();
+  if (!dealer(bookDealer)?.active) return;
+  dealerId = bookDealer; store.set('dealer', dealerId);
   render(); await loadIndex(dealerId); renderSearch();
 });
 $('#q').addEventListener('input', renderSearch);
